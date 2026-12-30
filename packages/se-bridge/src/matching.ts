@@ -7,8 +7,17 @@ import { editDistance, nameKey, normalize } from './text';
 
 /** Most candidates kept on an ambiguous match. */
 export const MAX_CANDIDATES = 5;
-/** Largest edit distance (first + last name) that still counts as a typo. */
+/** Largest total edit distance (first + last name) that still counts as a typo. */
 export const MAX_TYPO_DISTANCE = 2;
+
+/**
+ * Typos allowed in one name part. Short names one or two letters apart are
+ * usually different children (Mia and Nia, Emma and Ella), so they get fewer.
+ */
+function typoAllowance(a: string, b: string): number {
+  const n = Math.max(a.length, b.length);
+  return n <= 3 ? 0 : n <= 5 ? 1 : 2;
+}
 
 export interface MatchCandidate {
   player: Pick<Player, 'id' | 'firstName' | 'lastName' | 'nickname' | 'householdId'>;
@@ -83,13 +92,16 @@ const TIERS: Record<MatchHow, Tier> = {
     if (n.initial || n.last === '') return false;
     const last = nameKey(p.lastName);
     const lastDist = editDistance(n.last, last, MAX_TYPO_DISTANCE);
-    if (lastDist > MAX_TYPO_DISTANCE) return false;
+    if (lastDist > typoAllowance(n.last, last)) return false;
     const firstDist = nicknameMatch(n.first, p)
       ? 0
-      : Math.min(...firstForms(p).map((f) => editDistance(n.first, f, MAX_TYPO_DISTANCE)));
-    if (firstDist + lastDist > MAX_TYPO_DISTANCE) return false;
-    // Short names are too easy to confuse: "Ava Lee" vs "Eva Lee" needs both names long enough.
-    return Math.min(n.first.length, last.length) >= 3 || firstDist + lastDist === 0;
+      : Math.min(
+          ...firstForms(p).map((f) => {
+            const d = editDistance(n.first, f, MAX_TYPO_DISTANCE);
+            return d <= typoAllowance(n.first, f) ? d : Infinity;
+          }),
+        );
+    return firstDist + lastDist <= MAX_TYPO_DISTANCE;
   },
 };
 

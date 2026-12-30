@@ -39,8 +39,11 @@ import {
   practiceTimeLabel,
   REQUEST_TYPE_ANSWERS,
   SEASONS_PLAYED_OPTIONS,
+  STATUS_ANSWERS,
   teamOptionLabel,
   TIMESTAMP_OFFSET,
+  TIMESTAMP_OFFSET_HOURS,
+  ZONE_SHIFT_HOURS,
 } from './formats';
 import { normalize } from './text';
 
@@ -165,6 +168,7 @@ export function registrationAnswers(index: SeasonIndex, reg: Registration): Reco
   return {
     externalId: reg.externalId ?? '',
     submittedAt: formatReportDateTime(reg.submittedAt),
+    registrationStatus: STATUS_ANSWERS[reg.status],
     playerFirstName: player?.firstName ?? '',
     playerLastName: player?.lastName ?? '',
     playerBirthdate: player ? formatReportDate(player.birthdate) : '',
@@ -227,7 +231,13 @@ export function parseDays(value: string): { days: Weekday[]; unknown: string[] }
   const unknown: string[] = [];
   for (const part of splitMulti(value)) {
     const d = parseDay(part);
-    if (d) days.add(d);
+    if (d) {
+      days.add(d);
+      continue;
+    }
+    // "Mon/Wed", "Monday and Wednesday": only when every word is a day.
+    const words = part.split(/[/&+\s]+|\band\b/i).filter(Boolean).map(parseDay);
+    if (words.length > 1 && words.every((w) => w)) for (const w of words) days.add(w!);
     else unknown.push(part);
   }
   return { days: WEEKDAYS.filter((d) => days.has(d)), unknown };
@@ -307,6 +317,20 @@ export function parseYesNo(value: string): boolean | undefined {
   return undefined;
 }
 
+/**
+ * What a registration status means for a seat: 'ok' keeps it, 'cancelled'
+ * gives it up, 'check' is anything else (unpaid, pending, unknown wording),
+ * which an admin should look at. Blank reads as undefined.
+ */
+export function parseStatus(value: string): 'ok' | 'cancelled' | 'check' | undefined {
+  const v = normalize(value);
+  if (!v) return undefined;
+  if (/\b(pending|requested|partial|partially|not|un\w+|in\w+)\b/.test(v)) return 'check';
+  if (/\b(cancel|refund|withdr|void|delet|reject)/.test(v)) return 'cancelled';
+  if (/^(complete|paid|active|approved|registered|confirmed|submitted|accepted)/.test(v)) return 'ok';
+  return 'check';
+}
+
 export function parseGender(value: string): 'M' | 'F' | undefined {
   const v = normalize(value);
   if (/^(m|male|boy|man)$/.test(v)) return 'M';
@@ -368,14 +392,21 @@ export function parseDate(value: string, twoDigitPivot = 50): ISODate | undefine
 
 /**
  * "01/05/2027 07:42 PM", "1/5/2027 19:42", "2027-01-05T19:42:00-06:00".
- * Wall-clock times are taken as BVAC local time.
+ * Clock times are taken as BVAC local time unless they name another zone.
+ * The result always carries BVAC's offset, because the early/regular cutoff
+ * and first-come order compare these strings directly.
  */
 export function parseDateTime(value: string): ISODateTime | undefined {
   const v = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(v)) return v;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})$/.test(v)) {
+    const at = Date.parse(v);
+    return Number.isNaN(at) ? undefined : shifted(at, TIMESTAMP_OFFSET_HOURS);
+  }
   const date = parseDate(v);
   if (!date) return undefined;
-  const t = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap])?\.?\s*m?\.?\s*$/i.exec(v.replace(/^\S+\s*/, '').trim() || 'x');
+  const rest = v.replace(/^[\d/.-]+[T,\s]*/i, '');
+  const t = /^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*(?:([ap])\.?m?\b\.?)?/i.exec(rest);
+  let shift = 0;
   let h = 0;
   let min = 0;
   let sec = 0;
@@ -387,8 +418,16 @@ export function parseDateTime(value: string): ISODateTime | undefined {
     if (ap === 'a') h = h % 12;
     if (ap === 'p') h = (h % 12) + 12;
     if (h > 23 || min > 59 || sec > 59) return undefined;
+    const zone = rest.slice(t[0].length).replace(/^[\s(]+/, '');
+    shift = ZONE_SHIFT_HOURS.find(([re]) => re.test(zone))?.[1] ?? 0;
   }
+  if (shift) return shifted(Date.parse(`${date}T${pad(h)}:${pad(min)}:${pad(sec)}Z`), shift);
   return `${date}T${pad(h)}:${pad(min)}:${pad(sec)}${TIMESTAMP_OFFSET}`;
+}
+
+/** An instant moved by whole hours and written with BVAC's offset. */
+function shifted(utcMs: number, hours: number): ISODateTime {
+  return `${new Date(utcMs + hours * 3_600_000).toISOString().slice(0, 19)}${TIMESTAMP_OFFSET}`;
 }
 
 /** A timestamp to the minute, for telling whether a re-imported date changed. */
@@ -428,6 +467,24 @@ export function parseTeamOption(index: SeasonIndex, divisionId: ID | undefined, 
     if (byLabel.length === 1) return byLabel[0];
     const byPrefix = teams.filter((t) => v.startsWith(normalize(t.label) + ' '));
     if (byPrefix.length === 1) return byPrefix[0];
+  }
+  return undefined;
+}
+
+/**
+ * The practice time written in a team option answer ("Option C · Tue
+ * 5:30–6:30pm · Field 3"), when it differs from the team's current practice.
+ * Undefined when it agrees or the answer names no day.
+ */
+export function outdatedPractice(index: SeasonIndex, team: Team, value: string): TimeWindow | undefined {
+  const now = index.practiceSlot.get(team.practiceSlotId)?.window;
+  if (!now) return undefined;
+  for (const part of value.split(/\s+[·|,–-]\s+/).slice(1)) {
+    const [first = '', ...others] = part.trim().split(/\s+/);
+    const day = parseDay(first);
+    if (!day) continue;
+    const time = parseTimeRange(others.join(' '));
+    return day !== now.day || (time && (time.start !== now.start || time.end !== now.end)) ? now : undefined;
   }
   return undefined;
 }

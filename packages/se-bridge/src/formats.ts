@@ -33,6 +33,7 @@ export const SCHOOL_YEAR_TOKEN = '{schoolYear}';
 export const REPORT_HEADERS: Record<ImportField, string> = {
   externalId: 'Registration ID',
   submittedAt: 'Registration Date',
+  registrationStatus: 'Registration Status',
   playerFirstName: 'Player First Name',
   playerLastName: 'Player Last Name',
   playerBirthdate: 'Player Date of Birth',
@@ -74,6 +75,7 @@ export function reportHeader(field: ImportField, season: Pick<Season, 'term' | '
 export const HEADER_SYNONYMS: Record<ImportField, string[]> = {
   externalId: ['Registration Number', 'Registration #', 'Registrant ID', 'Confirmation Number', 'Order Number', 'Order ID', 'Entry ID', 'Submission ID'],
   submittedAt: ['Registration Date', 'Registered On', 'Submitted', 'Submitted At', 'Submission Date', 'Order Date', 'Date Registered', 'Registration Submitted'],
+  registrationStatus: ['Status', 'Order Status', 'Registrant Status', 'Payment Status'],
   playerFirstName: ['First Name', 'Participant First Name', 'Athlete First Name', 'Child First Name', 'Registrant First Name'],
   playerLastName: ['Last Name', 'Participant Last Name', 'Athlete Last Name', 'Child Last Name', 'Registrant Last Name'],
   playerBirthdate: ['Date of Birth', 'DOB', 'Birthdate', 'Birth Date', 'Player DOB', 'Player Birthdate', 'Participant Date of Birth', 'Athlete Date of Birth'],
@@ -108,7 +110,6 @@ export const HEADER_SYNONYMS: Record<ImportField, string[]> = {
  */
 export const REPORT_EXTRA_COLUMNS = {
   state: 'State',
-  status: 'Registration Status',
   amountPaid: 'Amount Paid',
   waiver: 'Waiver Accepted',
 } as const;
@@ -117,7 +118,7 @@ export const REPORT_EXTRA_COLUMNS = {
 export const REPORT_COLUMN_ORDER: (ImportField | keyof typeof REPORT_EXTRA_COLUMNS)[] = [
   'externalId',
   'submittedAt',
-  'status',
+  'registrationStatus',
   'playerFirstName',
   'playerLastName',
   'playerBirthdate',
@@ -152,7 +153,6 @@ export const REPORT_COLUMN_ORDER: (ImportField | keyof typeof REPORT_EXTRA_COLUM
 /** Fixed values for the extra columns in the sample export. */
 export const REPORT_EXTRA_VALUES: Record<keyof typeof REPORT_EXTRA_COLUMNS, string> = {
   state: 'MO',
-  status: 'Complete',
   amountPaid: '$100.00',
   waiver: 'Yes',
 };
@@ -207,6 +207,9 @@ export const FACTOR_ANSWERS: Record<Factor, string> = {
 
 export const SEASONS_PLAYED_OPTIONS = ['0', '1', '2', '3', '4', '5+'];
 
+/** Registration status as the report shows it. Real SportsEngine wording is unconfirmed; `parseStatus` reads variants. */
+export const STATUS_ANSWERS = { active: 'Complete', withdrawn: 'Cancelled' } as const;
+
 export const GENDER_ANSWERS = { M: 'Male', F: 'Female' } as const;
 
 /** Answer to the division question: BVAC's existing wording ("1st and 2nd grade"). */
@@ -254,6 +257,15 @@ export function formatReportDateTime(iso: string): string {
 
 /** UTC offset written on imported timestamps (BVAC is US Central; the project uses CST throughout). */
 export const TIMESTAMP_OFFSET = '-06:00';
+export const TIMESTAMP_OFFSET_HOURS = -6;
+
+/** Hours to add to a clock time marked with another US zone (or UTC) to get BVAC's clock time. */
+export const ZONE_SHIFT_HOURS: [RegExp, number][] = [
+  [/^e[sd]?t\b|^eastern/i, -1],
+  [/^m[sd]?t\b|^mountain/i, 1],
+  [/^p[sd]?t\b|^pacific/i, 2],
+  [/^(utc|gmt|z)\b/i, TIMESTAMP_OFFSET_HOURS],
+];
 
 // ---------------------------------------------------------------------------
 // Import defaults for answers the SportsEngine form doesn't ask

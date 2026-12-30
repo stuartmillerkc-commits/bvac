@@ -103,6 +103,7 @@ export type BuildSchedule = (input: ScheduleBuildInput) => ScheduleBuildResult;
 export const IMPORT_FIELDS = [
   'externalId',
   'submittedAt',
+  'registrationStatus',
   'playerFirstName',
   'playerLastName',
   'playerBirthdate',
