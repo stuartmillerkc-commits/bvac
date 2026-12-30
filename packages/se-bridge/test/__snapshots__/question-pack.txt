@@ -137,7 +137,7 @@ Where options differ by division, add one copy of the question per division with
 6. If your team choices are full, is any team on your days OK?
    Type: Radio (pick one) · required
    Options:
-   - Yes, any team on our days
+   - Yes, any team, on our days if possible
    - No, waitlist us for the teams we picked
    Note: "No" means the player waits for the teams picked above, even while other teams have open seats.
 

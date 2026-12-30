@@ -136,7 +136,7 @@ These use SportsEngine's own question types, so they help even if the companion 
 
 1. **Practice days available** — checkbox: Mon, Tue, Wed, Thu, Fri.
 2. **Are these the only days that work?** — radio: "Yes, only the days checked" / "No, they're preferences."
-3. **Practice times available** — checkbox: 5:00–6:00, 6:00–7:00, 7:00–8:00. Once coaches claim slots, this becomes the real list ("Option A · Tue 5:30 · Field 2"), asked as a 1st and 2nd choice, followed by **"If your team choices are full, is any team on your days OK?"** — radio: "Yes, any team on our days" / "No, waitlist us for the teams we picked." Without that answer, a family whose picks are full is waitlisted even while other teams that fit have room.
+3. **Practice times available** — checkbox: 5:00–6:00, 6:00–7:00, 7:00–8:00. Once coaches claim slots, this becomes the real list ("Option A · Tue 5:30 · Field 2"), asked as a 1st and 2nd choice, followed by **"If your team choices are full, is any team on your days OK?"** — radio: "Yes, any team, on our days if possible" / "No, waitlist us for the teams we picked." Without that answer, a family whose picks are full is waitlisted even while other teams that fit have room.
 4. **Coach request** — pulldown: each coach, "Same coach as last season," "No preference."
 5. **Player requests** — two pairs of fields: player name (text) + "Sibling or friend?" (radio).
 6. **What matters most?** — pulldown: practice time / coach / friends / same team as last season. SportsEngine has no drag-to-rank, so a 1st and 2nd pulldown stands in for it.

@@ -185,7 +185,7 @@ export const ONLY_THESE_DAYS_ANSWERS = {
 };
 
 export const ANY_TEAM_ANSWERS = {
-  yes: 'Yes, any team on our days',
+  yes: 'Yes, any team, on our days if possible',
   no: 'No, waitlist us for the teams we picked',
 };
 

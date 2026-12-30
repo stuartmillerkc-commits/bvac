@@ -115,7 +115,7 @@ describe('audit: family answers', () => {
     const accepts = (d: SeasonData) => d.registrations[0]!.acceptAnyFittingTeam;
 
     it.each([
-      ['Option C', 'Yes, any team on our days', true],
+      ['Option C', 'Yes, any team, on our days if possible', true],
       ['Option C', 'No, waitlist us for the teams we picked', false],
       ['Option C', '', false],
       ['', 'No, waitlist us for the teams we picked', true],

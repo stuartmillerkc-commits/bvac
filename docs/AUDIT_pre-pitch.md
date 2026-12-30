@@ -30,7 +30,7 @@ Also new: a warning when one child seems to be registered twice under a nickname
 1. **Families whose picks are full: ask them (added).** The form now asks "If your team choices are full, is any team on your days OK?", and the import reads the answer. Before, naming any team was taken as "only these teams", so 21 of 63 waitlisted children in the imported sample season had an open team on their days. If every family says yes, that falls to 0 of 31. A family that says no still waits for its picks.
 2. **Sibling requests between households: no change.** A typed sibling request that matches by name still keeps both children on one team, even if only one family asked. This is what the build plan calls for.
 
-**Worth knowing about 1:** a family that says yes but marked its days as preferences, not "only these days", can still be placed on another day as a last resort before the waitlist. If every family says yes, that happens to 46 of the 300 sample children. The card on the board says so.
+**Worth knowing about 1:** a family that says yes but marked its days as preferences, not "only these days", can still be placed on another day as a last resort before the waitlist. If every family says yes, that happens to 46 of the 300 sample children. The answer is worded "Yes, any team, on our days if possible" for that reason, and the card on the board says when it happened.
 
 ## Not covered
 
