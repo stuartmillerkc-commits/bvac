@@ -45,11 +45,10 @@ export const placeDivision: PlaceDivision = (input: PlacementRunInput): Placemen
   for (const p of ctx.protectedPicks.values()) lockedLoad.set(p.teamId, (lockedLoad.get(p.teamId) ?? 0) + 1);
 
   const units = buildUnits(ctx, ctx.mainPool);
-  const lateUnits = buildUnits(ctx, ctx.latePool);
   const a = emptyAssignment(ctx, lockedLoad);
 
   const unitOfReg = new Map<ID, string>();
-  for (const u of [...units, ...lateUnits]) for (const r of u.regs) unitOfReg.set(r.id, u.key);
+  for (const u of units) for (const r of u.regs) unitOfReg.set(r.id, u.key);
   const teamOfReg = (regId: ID, x: Assignment): ID | null => {
     const locked = lockedTeamOf(ctx, regId);
     if (locked) return locked;
@@ -68,6 +67,8 @@ export const placeDivision: PlaceDivision = (input: PlacementRunInput): Placemen
     }
     if (ctx.settings.placementMethod === 'maxSatisfaction') maximizeSatisfaction(ctx, units, a);
   }
+  // Built after the main run so a late sibling can follow a brother or sister already placed.
+  const lateUnits = buildUnits(ctx, ctx.latePool, (id) => teamOfReg(id, a));
   firstComeFirstServed(ctx, lateUnits, a);
 
   const outcome = buildOutcome(ctx, units, lateUnits, a);

@@ -16,6 +16,7 @@
  */
 import { compareStrings, type ID } from '@bvac/core';
 import type { DivisionContext } from './context';
+import { demotesAnyone } from './preferences';
 import { comparePriority, type Unit } from './units';
 
 export interface Assignment {
@@ -218,7 +219,7 @@ export function friendPass(
     const toIdx = u.rankOf.get(to);
     if (toIdx === undefined) continue;
     const toOpt = u.options[toIdx]!;
-    if (toOpt.tier > curOpt.tier) continue; // never move a family to a team they ranked lower
+    if (demotesAnyone(curOpt, toOpt)) continue; // never move a family to a team they ranked lower
     const before = satisfied();
     const touched = new Set([from, to]);
     const blockedBefore = blockingPairs(ctx, units, a, touched).length;
@@ -235,7 +236,7 @@ export function friendPass(
       .filter((v) => {
         const vFrom = v.rankOf.get(from);
         const vTo = v.rankOf.get(to);
-        return vFrom !== undefined && vTo !== undefined && v.options[vFrom]!.tier <= v.options[vTo]!.tier;
+        return vFrom !== undefined && vTo !== undefined && !demotesAnyone(v.options[vTo]!, v.options[vFrom]!);
       })
       .sort((x, y) => compareStrings(x.key, y.key));
     for (const v of partners) {
