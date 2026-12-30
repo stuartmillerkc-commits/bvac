@@ -10,6 +10,7 @@
  */
 import {
   compareStrings,
+  formatWindow,
   fullName,
   headCoach,
   indexSeason,
@@ -39,6 +40,7 @@ import {
   formatTimestampForCompare,
   gradeFromBirthdate,
   lastSeasonCoachId,
+  outdatedPractice,
   parseDate,
   parseDateTime,
   parseDays,
@@ -47,6 +49,7 @@ import {
   parseGender,
   parseRequestType,
   parseSeasonsPlayed,
+  parseStatus,
   parseTeamOption,
   parseTimeRanges,
   parseYesNo,
@@ -56,6 +59,7 @@ import {
 } from './answers';
 import { COACH_REQUEST_ANSWERS, IMPORT_DEFAULTS, REQUEST_TYPE_ANSWERS, TIMESTAMP_OFFSET } from './formats';
 import { matchRequest, type MatchCandidate } from './matching';
+import { nameVariants } from './nicknames';
 import { deepEqual, editDistance, nameKey, normalize } from './text';
 
 /** Seniority the family reported on the form. The core model has no field for it yet. */
@@ -123,6 +127,36 @@ function playerKey(first: string, last: string, birthdate: string): string {
   return `${nameKey(first)}|${nameKey(last)}|${birthdate}`;
 }
 
+/** An email that can identify a family. "n/a" or "none@none.com" would tie unrelated families together. */
+function usableEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !/^(none|na|n\.a|no|no[._-]?e?mail|unknown|x+)@/i.test(email);
+}
+
+/**
+ * Ids that cover more than one child. An "Order Number" column is one number
+ * per checkout, so siblings share it and it can't tell them apart.
+ */
+function sharedExternalIds(rows: readonly Record<string, string>[], mapping: ColumnMapping, existing: SeasonData): Set<string> {
+  const shared = new Set<string>();
+  const childOf = new Map<string, string>();
+  const see = (id: string, child: string) => {
+    if (!id) return;
+    if (childOf.has(id) && childOf.get(id) !== child) shared.add(id);
+    childOf.set(id, child);
+  };
+  for (const row of rows) {
+    const get = (f: ImportField) => (mapping[f] ? (row[mapping[f]!] ?? '') : '').trim();
+    if (get('playerFirstName')) see(get('externalId'), `${nameKey(get('playerFirstName'))}|${parseDate(get('playerBirthdate')) ?? ''}`);
+  }
+  const seen = new Set<string>();
+  for (const r of existing.registrations) {
+    if (!r.externalId || r.seasonId !== existing.season.id) continue;
+    if (seen.has(r.externalId)) shared.add(r.externalId);
+    seen.add(r.externalId);
+  }
+  return shared;
+}
+
 /** Import rows from a registration report. See the module comment for matching rules. */
 export function importRegistrations(
   rows: Record<string, string>[],
@@ -159,6 +193,9 @@ export function importRegistrations(
 
   const work: RowWork[] = [];
   const seenExternal = new Map<string, number>();
+  const sharedIds = sharedExternalIds(rows, mapping, existing);
+  /** Registrations an uncancelled row in this file refers to. */
+  const liveInFile = new Set<ID>();
   const selfReported = new Map<ID, SelfReportedHistory>();
 
   const issue = (rowNo: number, severity: FlagSeverity, message: string, extra: Partial<Flag> = {}) => {
@@ -191,16 +228,30 @@ export function importRegistrations(
     const externalId = get('externalId') || undefined;
     if (externalId) {
       const earlier = seenExternal.get(externalId);
-      if (earlier !== undefined) issue(rowNo, 'info', `${who}: registration ${externalId} also appears on row ${earlier}; this later row wins.`);
+      if (earlier !== undefined) {
+        issue(
+          rowNo,
+          'info',
+          sharedIds.has(externalId)
+            ? `${who}: ${externalId} is also on row ${earlier}, so it is an order number; children on one order are told apart by name and birthdate.`
+            : `${who}: registration ${externalId} also appears on row ${earlier}; this later row wins.`,
+        );
+      }
       seenExternal.set(externalId, rowNo);
     }
 
     let reg: Registration | undefined;
     let player: Player | undefined;
-    const regIdByExternal = externalId ? regByExternal.get(externalId) : undefined;
+    let regIdByExternal = externalId && !sharedIds.has(externalId) ? regByExternal.get(externalId) : undefined;
     if (regIdByExternal) {
       reg = registrations.get(regIdByExternal);
       player = reg ? players.get(reg.playerId) : undefined;
+      // A corrected name or a corrected birthdate is still this child; both different is somebody else.
+      if (player && nameKey(player.firstName) !== nameKey(firstName) && player.birthdate !== birthdate) {
+        regIdByExternal = undefined;
+        reg = undefined;
+        player = undefined;
+      }
     }
     if (!player) {
       const candidates = (playersByKey.get(playerKey(firstName, lastName, birthdate)) ?? []).slice().sort(compareStrings);
@@ -215,6 +266,26 @@ export function importRegistrations(
         }
       }
     }
+    // Cancelled or refunded registrations give up their seat -------------------------
+    const statusText = get('registrationStatus');
+    const statusMeans = parseStatus(statusText);
+    const otherId = !!reg?.externalId && !!externalId && reg.externalId !== externalId;
+    let status: Registration['status'] = reg?.status ?? 'active';
+    if (statusMeans === 'cancelled') {
+      if (reg?.status === 'active' && (otherId || (!externalId && liveInFile.has(reg.id)))) {
+        issue(rowNo, 'info', `${who}: this row is "${statusText}", but the child has another registration that isn't; row ignored.`);
+        return;
+      }
+      if (status === 'active') issue(rowNo, reg ? 'warning' : 'info', `${who}: status is "${statusText}", so the registration is withdrawn and takes no seat.`);
+      status = 'withdrawn';
+    } else {
+      if (statusMeans === 'check') issue(rowNo, 'warning', `${who}: status "${statusText}" may mean this isn't paid or final; counted as registered. Check before giving a seat.`);
+      if (reg?.status === 'withdrawn' && (otherId || statusMeans === 'ok')) {
+        issue(rowNo, 'warning', `${who}: was withdrawn, and this row is a current registration; counted as registered again.`);
+        status = 'active';
+      }
+    }
+
     const before = reg ? index.registration.get(reg.id) : undefined;
     const prev = before ? registrationAnswers(index, before) : undefined;
     const same = (f: ImportField) => !mapped(f) || (prev !== undefined && normalize(get(f)) === normalize(prev[f]));
@@ -242,7 +313,9 @@ export function importRegistrations(
     }
 
     // Guardian and household ------------------------------------------------------
-    const gEmail = get('guardianEmail');
+    const typedEmail = get('guardianEmail');
+    const gEmail = usableEmail(typedEmail) ? typedEmail : '';
+    if (typedEmail && !gEmail) issue(rowNo, 'info', `${who}: guardian email "${typedEmail}" isn't usable, so siblings can't be linked by it.`);
     const gFirst = get('guardianFirstName');
     const gLast = get('guardianLastName');
     const gPhone = get('guardianPhone');
@@ -311,6 +384,12 @@ export function importRegistrations(
       nextPlayer.lastName = lastName;
     }
     if (shirt) nextPlayer.shirtSize = shirt;
+    if (!player && status === 'active') {
+      const twin = [...players.values()].find(
+        (p) => p.birthdate === birthdate && nameKey(p.lastName) === nameKey(lastName) && nameVariants(nameKey(p.firstName)).has(nameKey(firstName)),
+      );
+      if (twin) issue(rowNo, 'warning', `${who}: may be the same child as ${fullName(twin)} (same last name and birthdate). If so, they're holding two seats.`);
+    }
     if (!player || !deepEqual(nextPlayer, player)) {
       players.set(nextPlayer.id, nextPlayer);
       touched.players.add(nextPlayer.id);
@@ -382,11 +461,22 @@ export function importRegistrations(
           issue(rowNo, 'warning', `${who}: ${n} choice "${text}" is a ${other?.name ?? 'different division'} team, not ${division.name}; ignored.`, { divisionId: division.id, teamId: team.id });
           continue;
         }
+        const practice = outdatedPractice(index, team, text);
+        if (practice) issue(rowNo, 'warning', `${who}: ${n} choice "${text}" is out of date: ${team.label} now practices ${formatWindow(practice)}. Check it still works for them.`, { divisionId: division.id, teamId: team.id });
         if (choices.some((c) => c.teamId === team.id)) continue;
         choices.push({ teamId: team.id, rank: choices.length + 1 });
       }
     }
-    const acceptAnyFittingTeam = reg && !divisionChanged ? reg.acceptAnyFittingTeam || choices.length === 0 : choices.length === 0 && IMPORT_DEFAULTS.acceptAnyFittingTeamWhenNoChoices;
+    // "Is any team on your days OK?" A family that named no team is always open to any.
+    const anyTeamText = get('anyTeamOk');
+    const anyTeam = parseYesNo(anyTeamText);
+    if (anyTeamText && anyTeam === undefined) {
+      issue(rowNo, 'warning', `${who}: "any team OK" answer "${anyTeamText}" not recognized; treated as only the teams they picked.`, { divisionId: division.id });
+    }
+    const assumedAnyTeam = reg && !divisionChanged ? reg.acceptAnyFittingTeam || choices.length === 0 : choices.length === 0 && IMPORT_DEFAULTS.acceptAnyFittingTeamWhenNoChoices;
+    let acceptAnyFittingTeam = assumedAnyTeam;
+    if (keep(['anyTeamOk']) && mapped('anyTeamOk') && before) acceptAnyFittingTeam = before.acceptAnyFittingTeam || choices.length === 0;
+    else if (anyTeam !== undefined) acceptAnyFittingTeam = anyTeam || choices.length === 0;
 
     // Coach request.
     const lastCoachText = get('lastSeasonCoach');
@@ -398,7 +488,7 @@ export function importRegistrations(
       const text = get('coachRequest');
       const v = normalize(text);
       if (!v || v === normalize(COACH_REQUEST_ANSWERS.noPreference) || /^(none|no|n a|na|any)$/.test(v)) coachRequest = undefined;
-      else if (v === normalize(COACH_REQUEST_ANSWERS.sameAsLastSeason) || /same|last season|returning/.test(v)) {
+      else if (v === normalize(COACH_REQUEST_ANSWERS.sameAsLastSeason) || /\b(same|last season|returning)\b/.test(v)) {
         coachRequest = lastCoachId ? { coachPersonId: lastCoachId, sameAsLastSeason: true } : { sameAsLastSeason: true };
       } else {
         const coachId = findCoach(index, division.id, text, false);
@@ -449,11 +539,11 @@ export function importRegistrations(
         seasonId: season.id,
         playerId: nextPlayer.id,
         source: options.source ?? 'sportsengine-csv',
-        status: 'active',
         requests: [],
         siblingsTogetherOptOut: false,
         volunteer: [],
       }),
+      status,
       divisionId: division.id,
       window: windowFor(season, submittedAt),
       submittedAt,
@@ -471,6 +561,7 @@ export function importRegistrations(
     registrations.set(regId, next);
     touched.registrations.add(regId);
     if (externalId) regByExternal.set(externalId, regId);
+    if (status === 'active') liveInFile.add(regId);
     work.push({ rowNo, regId, requests: pending, requestsMapped });
 
     const seasons = parseSeasonsPlayed(get('seasonsPlayed'));
@@ -506,6 +597,9 @@ export function importRegistrations(
       if (m.targetPlayerId) req.targetPlayerId = m.targetPlayerId;
       if (m.candidatePlayerIds) req.candidatePlayerIds = m.candidatePlayerIds;
       const who = fullName(player);
+      if (m.how === 'typo' && m.targetPlayerId) {
+        issues.push({ code: 'importIssue', severity: 'info', message: `Row ${w.rowNo}: ${who}'s ${p.type} request "${p.typed}" doesn't match exactly; used ${fullName(players.get(m.targetPlayerId)!)}.`, registrationId: reg.id, divisionId: reg.divisionId });
+      }
       if (m.status === 'ambiguous') {
         const names = m.candidatePlayerIds!.map((id) => players.get(id)).filter((x): x is Player => !!x).map(fullName);
         issues.push({ code: 'importIssue', severity: 'warning', message: `Row ${w.rowNo}: ${who}'s ${p.type} request "${p.typed}" could be ${names.join(', ')}; confirm which.`, registrationId: reg.id, divisionId: reg.divisionId });
@@ -576,10 +670,11 @@ export function importRegistrations(
 /**
  * A coach by typed name: head coaches of the division first, then every
  * coach, then (for "last season's coach") anyone in player history.
- * Exact name first, then up to 2 typos.
+ * Exact name first, then last name alone ("Coach Reyes") when only one coach
+ * has it, then up to 2 typos.
  */
 function findCoach(index: SeasonIndex, divisionId: ID, typed: string, includeHistory: boolean): ID | undefined {
-  const key = nameKey(typed);
+  const key = nameKey(normalize(typed).replace(/^coach /, ''));
   if (!key) return undefined;
   const division = index.data.teams.filter((t) => t.divisionId === divisionId).map((t) => headCoach(index, t.id)?.id);
   const coaches = index.data.coachAssignments.map((c) => c.personId);
@@ -591,6 +686,11 @@ function findCoach(index: SeasonIndex, divisionId: ID, typed: string, includeHis
     const exact = scope.filter((p) => nameKey(fullName(p)) === key);
     if (exact.length === 1) return exact[0]!.id;
     if (exact.length > 1) return undefined;
+  }
+  for (const scope of scopes) {
+    const byLast = scope.filter((p) => nameKey(p.lastName) === key);
+    if (byLast.length === 1) return byLast[0]!.id;
+    if (byLast.length > 1) return undefined;
   }
   for (const scope of scopes) {
     const near = scope.filter((p) => editDistance(nameKey(fullName(p)), key, 2) <= 2);

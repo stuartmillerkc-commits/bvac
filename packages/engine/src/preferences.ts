@@ -19,6 +19,8 @@ export interface TeamOption {
   tier: number;
   pos: number;
   fit: number;
+  /** For siblings placed as one unit: each child's own tier, in unit order. */
+  memberTiers?: number[];
 }
 
 export const TIER_SIBLING = 0;
@@ -27,6 +29,13 @@ export const TIER_OUTSIDE_DAYS = 200;
 
 export function compareOptions(a: TeamOption, b: TeamOption): number {
   return a.tier - b.tier || a.pos - b.pos || compareStrings(a.teamId, b.teamId);
+}
+
+/** True when moving from `from` to `to` puts any child of the unit on a team they ranked lower. */
+export function demotesAnyone(from: TeamOption, to: TeamOption): boolean {
+  const a = from.memberTiers ?? [from.tier];
+  const b = to.memberTiers ?? [to.tier];
+  return b.some((tier, i) => tier > a[i]!);
 }
 
 export interface FitResult {

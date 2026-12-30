@@ -103,6 +103,7 @@ export type BuildSchedule = (input: ScheduleBuildInput) => ScheduleBuildResult;
 export const IMPORT_FIELDS = [
   'externalId',
   'submittedAt',
+  'registrationStatus',
   'playerFirstName',
   'playerLastName',
   'playerBirthdate',
@@ -119,6 +120,7 @@ export const IMPORT_FIELDS = [
   'practiceTimes',
   'firstChoiceTeam',
   'secondChoiceTeam',
+  'anyTeamOk',
   'coachRequest',
   'playerRequest1Name',
   'playerRequest1Type',

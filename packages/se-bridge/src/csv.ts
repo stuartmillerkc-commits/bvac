@@ -3,7 +3,9 @@
  *
  * Parsing accepts quoted fields with embedded commas, quotes ("") and
  * newlines, a UTF-8 byte-order mark, and CRLF, LF or lone CR line endings.
- * An unterminated quote runs to the end of the text rather than failing.
+ * A quote only opens a quoted field at the start of the field; anywhere else
+ * (4'2" tall) it is an ordinary character. An unterminated quote runs to the
+ * end of the text rather than failing.
  * Writing uses CRLF and quotes only the fields that need it.
  */
 
@@ -45,7 +47,7 @@ export function parseCsv(text: string): string[][] {
       i++;
       continue;
     }
-    if (c === '"') {
+    if (c === '"' && field.trim() === '') {
       quoted = true;
       rowHasContent = true;
       i++;

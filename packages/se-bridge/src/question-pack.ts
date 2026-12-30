@@ -6,6 +6,7 @@
 import { fullName, headCoach, indexSeason, type ID, type ImportField, type SeasonData } from '@bvac/core';
 import { practiceTimeOptions, selectableTeams, sortedDivisions, teamOption } from './answers';
 import {
+  ANY_TEAM_ANSWERS,
   COACH_REQUEST_ANSWERS,
   divisionAnswer,
   FACTOR_ANSWERS,
@@ -149,6 +150,16 @@ export function questionPackItems(data: SeasonData): PackQuestion[] {
           : [],
     });
   }
+
+  qs.push({
+    field: 'anyTeamOk',
+    title: title('anyTeamOk'),
+    type: 'radio',
+    required: true,
+    isNew: true,
+    options: opts([ANY_TEAM_ANSWERS.yes, ANY_TEAM_ANSWERS.no]),
+    notes: ['"No" means the player waits for the teams picked above, even while other teams have open seats.'],
+  });
 
   qs.push({
     field: 'coachRequest',

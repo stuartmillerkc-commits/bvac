@@ -16,7 +16,7 @@ import {
 } from '@bvac/core';
 import type { Assignment } from './assign';
 import { coachLabel, ordinal, type DivisionContext } from './context';
-import { TIER_ANY_FIT, TIER_OUTSIDE_DAYS, TIER_SIBLING } from './preferences';
+import { feasible, TIER_ANY_FIT, TIER_OUTSIDE_DAYS, TIER_SIBLING } from './preferences';
 import { siblingGroups, type Unit } from './units';
 
 export interface Outcome {
@@ -140,17 +140,7 @@ function placedReasons(
 }
 
 function waitlistReasons(ctx: DivisionContext, u: Unit, reg: Registration, late: boolean): PlacementReason[] {
-  if (u.options.length === 0) {
-    const days = describeAvailability(reg);
-    return [
-      {
-        code: 'noFittingTeam',
-        text: reg.availabilityRequired
-          ? `Only ${days || 'no days'} work, and no ${ctx.division.name} team practices then`
-          : 'No ranked team is available and the family did not accept other teams',
-      },
-    ];
-  }
+  if (u.options.length === 0) return [{ code: 'noFittingTeam', text: noOptionText(ctx, reg).reason }];
   if (late) return [{ code: 'teamsFull', text: 'Late registration: waitlisted until a seat opens' }];
   const first = u.options[0]!;
   const pr = u.priority.get(first.teamId)?.points ?? 0;
@@ -161,6 +151,24 @@ function waitlistReasons(ctx: DivisionContext, u: Unit, reg: Registration, late:
       points: pr,
     },
   ];
+}
+
+/** Why a registration has no acceptable team at all, for the family's reason and the admin's flag. */
+function noOptionText(ctx: DivisionContext, reg: Registration): { reason: string; flag: string } {
+  const fitting = ctx.teams.filter((t) => feasible(ctx, reg, t.id));
+  if (fitting.length === 0) {
+    return {
+      reason: `Only ${describeAvailability(reg) || 'no days'} work, and no ${ctx.division.name} team practices then`,
+      flag: "no team fits the family's required days",
+    };
+  }
+  // Teams would fit, but the family named specific ones and didn't accept others.
+  const gone = reg.choices.every((c) => !ctx.teamIds.has(c.teamId));
+  const why = gone
+    ? `${reg.choices.length === 1 ? 'the team' : 'every team'} they picked is no longer offered`
+    : "no team they picked fits the family's days";
+  const text = `${why}, and they didn't accept other teams (${fitting.length} would fit)`;
+  return { reason: text[0]!.toUpperCase() + text.slice(1), flag: text };
 }
 
 function buildFlags(ctx: DivisionContext, units: Unit[], lateUnits: Unit[], teamOfReg: Map<ID, ID | null>): Flag[] {
@@ -178,6 +186,14 @@ function buildFlags(ctx: DivisionContext, units: Unit[], lateUnits: Unit[], team
     if (n > max) {
       flags.push({ code: 'teamOverMax', severity: 'critical', divisionId, teamId: t.id, message: `${t.label} has ${n} players; maximum is ${max}` });
     }
+  }
+
+  // A lock or published spot can point at a team that was cancelled, or at the child's old division.
+  for (const [regId, f] of ctx.fixed) {
+    if (!f.teamId || ctx.teamIds.has(f.teamId)) continue;
+    const team = ctx.index.team.get(f.teamId);
+    const why = !team ? 'a team that no longer exists' : team.divisionId === divisionId ? `${team.label}, which was cancelled` : `${team.label} in another division`;
+    flags.push({ code: 'noFittingTeam', severity: 'critical', divisionId, registrationId: regId, message: `${playerName(ctx, ctx.index.registration.get(regId)!)} is locked to ${why}; move them to a current team` });
   }
 
   const registered = ctx.registrations.length;
@@ -202,7 +218,7 @@ function buildFlags(ctx: DivisionContext, units: Unit[], lateUnits: Unit[], team
   for (const u of [...units, ...lateUnits]) {
     if (u.options.length === 0) {
       for (const r of u.regs) {
-        flags.push({ code: 'noFittingTeam', severity: 'warning', divisionId, registrationId: r.id, message: `${playerName(ctx, r)}: no team fits the family's required days` });
+        flags.push({ code: 'noFittingTeam', severity: 'warning', divisionId, registrationId: r.id, message: `${playerName(ctx, r)}: ${noOptionText(ctx, r).flag}` });
       }
     }
   }

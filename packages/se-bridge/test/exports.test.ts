@@ -67,6 +67,7 @@ describe('sample Saved Report', () => {
         "Practice times available",
         "1st choice team",
         "2nd choice team",
+        "If your team choices are full, is any team on your days OK?",
         "Coach request",
         "Player request 1",
         "Sibling or friend? (1)",
@@ -226,7 +227,7 @@ describe('questionPack', () => {
 
   it('asks the seven questions, titled exactly like the report headers', () => {
     const titles = items.map((q) => q.title);
-    for (const f of ['practiceDays', 'onlyTheseDays', 'practiceTimes', 'firstChoiceTeam', 'secondChoiceTeam', 'coachRequest', 'playerRequest1Name', 'playerRequest1Type', 'mostImportant', 'seasonsPlayed', 'lastSeasonCoach'] as const) {
+    for (const f of ['practiceDays', 'onlyTheseDays', 'practiceTimes', 'firstChoiceTeam', 'secondChoiceTeam', 'anyTeamOk', 'coachRequest', 'playerRequest1Name', 'playerRequest1Type', 'mostImportant', 'seasonsPlayed', 'lastSeasonCoach'] as const) {
       expect(titles).toContain(formats.reportHeader(f, data.season));
     }
     expect(items.find((q) => q.field === 'practiceDays')!.type).toBe('checkbox');

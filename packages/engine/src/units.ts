@@ -68,7 +68,16 @@ export function siblingGroups(ctx: DivisionContext): Map<ID, ID[]> {
   return byReg;
 }
 
-export function buildUnits(ctx: DivisionContext, pool: readonly Registration[]): Unit[] {
+/**
+ * Units for one pool. `placedTeamOf` adds teams that siblings outside the pool
+ * already hold: late registrations are placed after everyone else, so a late
+ * sibling follows a brother or sister placed in the main run.
+ */
+export function buildUnits(
+  ctx: DivisionContext,
+  pool: readonly Registration[],
+  placedTeamOf: (registrationId: ID) => ID | null = () => null,
+): Unit[] {
   const groups = siblingGroups(ctx);
   const inPool = new Set(pool.map((r) => r.id));
   const done = new Set<ID>();
@@ -80,7 +89,7 @@ export function buildUnits(ctx: DivisionContext, pool: readonly Registration[]):
     const group = groups.get(reg.id) ?? [reg.id];
     const members = group.filter((id) => inPool.has(id)).map((id) => ctx.index.registration.get(id)!);
     const siblingTeams = [
-      ...new Set(group.map((id) => lockedTeamOf(ctx, id)).filter((t): t is ID => !!t && ctx.teamIds.has(t))),
+      ...new Set(group.map((id) => lockedTeamOf(ctx, id) ?? placedTeamOf(id)).filter((t): t is ID => !!t && ctx.teamIds.has(t))),
     ].sort(compareStrings);
     const wantsTogether =
       ctx.settings.keepSiblingsTogether && group.length > 1 && !group.some((id) => ctx.index.registration.get(id)?.siblingsTogetherOptOut);
@@ -96,13 +105,14 @@ export function buildUnits(ctx: DivisionContext, pool: readonly Registration[]):
       continue;
     }
     for (const m of members) {
-      units.push({ ...makeUnit(ctx, [m], wantsTogether ? siblingTeams : [], group), split: false });
+      // Opted out (or rule off): no push toward the sibling's team, but the published sibling points still count.
+      units.push({ ...makeUnit(ctx, [m], wantsTogether ? siblingTeams : [], group, siblingTeams), split: false });
     }
   }
   return units.sort((a, b) => compareStrings(a.submittedAt, b.submittedAt) || compareStrings(a.key, b.key));
 }
 
-function makeUnit(ctx: DivisionContext, members: Registration[], siblingTeams: ID[], group: ID[]): Unit {
+function makeUnit(ctx: DivisionContext, members: Registration[], siblingTeams: ID[], group: ID[], pointTeams: ID[] = siblingTeams): Unit {
   const perMember = members.map((m) => optionsFor(ctx, m, siblingTeams));
   let options: TeamOption[];
   if (perMember.length === 1) options = perMember[0]!;
@@ -116,6 +126,7 @@ function makeUnit(ctx: DivisionContext, members: Registration[], siblingTeams: I
           tier: Math.max(...all.map((x) => x.tier)),
           pos: all.reduce((s, x) => s + x.tier * 1000 + x.pos, 0) / all.length,
           fit: all.reduce((s, x) => s + x.fit, 0) / all.length,
+          memberTiers: all.map((x) => x.tier),
         };
       })
       .sort((a, b) => a.tier - b.tier || a.pos - b.pos || compareStrings(a.teamId, b.teamId));
@@ -124,7 +135,7 @@ function makeUnit(ctx: DivisionContext, members: Registration[], siblingTeams: I
   for (const t of ctx.teams) {
     let best: PriorityResult | null = null;
     for (const m of members) {
-      const p = priorityOn(ctx, m, t.id, siblingTeams);
+      const p = priorityOn(ctx, m, t.id, pointTeams);
       if (!best || p.points > best.points) best = p;
     }
     priority.set(t.id, best!);

@@ -93,7 +93,7 @@ describe('round trip: sample export -> import into an empty season', () => {
       // The form asks for the top two factors only.
       expect(n.factorRanking).toEqual(r.factorRanking.slice(0, 2));
       expect(n.note).toBe(r.note);
-      expect(n.acceptAnyFittingTeam).toBe(n.choices.length === 0);
+      expect(n.acceptAnyFittingTeam).toBe(r.acceptAnyFittingTeam);
     }
   });
 
