@@ -134,7 +134,14 @@ Where options differ by division, add one copy of the question per division with
      - Option C · Tue 6:30–7:30pm · Field 1
      - Option D · Thu 6:30–7:30pm · Field 1
 
-6. Coach request
+6. If your team choices are full, is any team on your days OK?
+   Type: Radio (pick one) · required
+   Options:
+   - Yes, any team on our days
+   - No, waitlist us for the teams we picked
+   Note: "No" means the player waits for the teams picked above, even while other teams have open seats.
+
+7. Coach request
    Type: Pulldown (pick one) · optional
    Division 1: show when "What age/grade is the player during the 2026-27 school year?" is "3-4 years old"
      - Rachel Reyes
@@ -179,29 +186,29 @@ Where options differ by division, add one copy of the question per division with
      - Same coach as last season
      - No preference
 
-7. Player request 1
+8. Player request 1
    Type: Short text · optional
    Help text: A brother, sister or friend your player wants to be with. First and last name, as they'd register.
 
-8. Sibling or friend? (1)
+9. Sibling or friend? (1)
    Type: Radio (pick one) · optional
    Options:
    - Sibling
    - Friend
    Note: Show only when "Player request 1" is filled in.
 
-9. Player request 2
+10. Player request 2
    Type: Short text · optional
    Help text: Another player request (optional).
 
-10. Sibling or friend? (2)
+11. Sibling or friend? (2)
    Type: Radio (pick one) · optional
    Options:
    - Sibling
    - Friend
    Note: Show only when "Player request 2" is filled in.
 
-11. What matters most? (1st)
+12. What matters most? (1st)
    Type: Pulldown (pick one) · optional
    Help text: When we can’t give everything, what should we protect first?
    Options:
@@ -211,7 +218,7 @@ Where options differ by division, add one copy of the question per division with
    - Same team as last season
    Note: SportsEngine has no drag-to-rank, so a 1st and 2nd pulldown stand in for it.
 
-12. What matters most? (2nd)
+13. What matters most? (2nd)
    Type: Pulldown (pick one) · optional
    Options:
    - Practice time
@@ -219,7 +226,7 @@ Where options differ by division, add one copy of the question per division with
    - Friends
    - Same team as last season
 
-13. Seasons played at BVAC
+14. Seasons played at BVAC
    Type: Pulldown (pick one) · optional
    Options:
    - 0
@@ -230,7 +237,7 @@ Where options differ by division, add one copy of the question per division with
    - 5+
    Note: Needed only until the team builder has past rosters to work from.
 
-14. Last season's coach
+15. Last season's coach
    Type: Short text · optional
 
 (existing) Request

@@ -50,6 +50,7 @@ export const REPORT_HEADERS: Record<ImportField, string> = {
   practiceTimes: 'Practice times available',
   firstChoiceTeam: '1st choice team',
   secondChoiceTeam: '2nd choice team',
+  anyTeamOk: 'If your team choices are full, is any team on your days OK?',
   coachRequest: 'Coach request',
   playerRequest1Name: 'Player request 1',
   playerRequest1Type: 'Sibling or friend? (1)',
@@ -92,6 +93,7 @@ export const HEADER_SYNONYMS: Record<ImportField, string[]> = {
   practiceTimes: ['Practice Times', 'Times available', 'Available times'],
   firstChoiceTeam: ['First choice team', '1st choice', 'First choice', 'Team choice 1', '1st team choice', 'Team option 1st choice'],
   secondChoiceTeam: ['Second choice team', '2nd choice', 'Second choice', 'Team choice 2', '2nd team choice', 'Team option 2nd choice'],
+  anyTeamOk: ['If both are full, is any team on your days OK?', 'Is any team on your days OK?', 'Any team OK', 'Any team is fine'],
   coachRequest: ['Coach', 'Requested coach', 'Coach preference'],
   playerRequest1Name: ['Player request #1', 'Request 1 name', 'Friend or sibling 1', 'Teammate request 1'],
   playerRequest1Type: ['Sibling or friend 1', 'Request 1 type', 'Sibling or friend? 1', 'Relationship 1'],
@@ -136,6 +138,7 @@ export const REPORT_COLUMN_ORDER: (ImportField | keyof typeof REPORT_EXTRA_COLUM
   'practiceTimes',
   'firstChoiceTeam',
   'secondChoiceTeam',
+  'anyTeamOk',
   'coachRequest',
   'playerRequest1Name',
   'playerRequest1Type',
@@ -179,6 +182,11 @@ export const PRACTICE_DAY_OPTIONS: { day: Weekday; label: string }[] = [
 export const ONLY_THESE_DAYS_ANSWERS = {
   yes: 'Yes, only the days checked',
   no: "No, they're preferences",
+};
+
+export const ANY_TEAM_ANSWERS = {
+  yes: 'Yes, any team on our days',
+  no: 'No, waitlist us for the teams we picked',
 };
 
 /**
@@ -272,7 +280,7 @@ export const ZONE_SHIFT_HOURS: [RegExp, number][] = [
 // ---------------------------------------------------------------------------
 
 export const IMPORT_DEFAULTS = {
-  /** "Any team that fits my days is fine": assumed when the family named no team. */
+  /** "Any team that fits my days is fine": assumed when the family named no team and wasn't asked or didn't answer. */
   acceptAnyFittingTeamWhenNoChoices: true,
   /** Window used for each checked day when no practice time was checked: the whole day. */
   allDay: { start: 0, end: 24 * 60 },

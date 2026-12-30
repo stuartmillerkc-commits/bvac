@@ -109,6 +109,33 @@ describe('audit: family answers', () => {
     expect(parseDays(v)).toEqual({ days: ['mon', 'wed'], unknown: [] });
   });
 
+  describe('"is any team on your days OK?"', () => {
+    const h = [...BASE, '1st choice team', 'If your team choices are full, is any team on your days OK?'];
+    const row = (team: string, answer: string) => [['Ann', 'Poe', '03/01/2019', D3, '', team, answer]];
+    const accepts = (d: SeasonData) => d.registrations[0]!.acceptAnyFittingTeam;
+
+    it.each([
+      ['Option C', 'Yes, any team on our days', true],
+      ['Option C', 'No, waitlist us for the teams we picked', false],
+      ['Option C', '', false],
+      ['', 'No, waitlist us for the teams we picked', true],
+    ] as const)('team "%s", answer "%s" -> %s', (team, answer, expected) => {
+      expect(accepts(load(h, row(team, answer)).data)).toBe(expected);
+    });
+
+    it('follows the family when they change their answer, and warns when it is unreadable', () => {
+      const first = load(h, row('Option C', 'Yes'));
+      expect(accepts(load(h, row('Option C', 'No'), first.data).data)).toBe(false);
+      expect(text(load(h, row('Option C', 'perhaps')).result)).toMatch(/"any team OK" answer "perhaps" not recognized/);
+    });
+
+    it('keeps the earlier answer when a later file leaves the question out', () => {
+      const first = load(h, row('Option C', 'Yes'));
+      const { data } = load([...BASE, '1st choice team'], [['Ann', 'Poe', '03/01/2019', D3, '', 'Option C']], first.data);
+      expect(accepts(data)).toBe(true);
+    });
+  });
+
   it('warns when the team option a family picked now practices on another day', () => {
     const data = sample();
     const team = data.teams.find((t) => t.divisionId === 'div_d3' && t.label === 'Option C')!;

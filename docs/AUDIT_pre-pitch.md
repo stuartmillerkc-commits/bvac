@@ -25,10 +25,12 @@
 
 Also new: a warning when one child seems to be registered twice under a nickname (Jacob and Jake, same last name and birthdate).
 
-## Needs a decision (not changed)
+## Decided
 
-1. **Should a family who picks two full teams be waitlisted while other teams that fit have open seats?** That happens today, because naming any team turns off "any team is fine", and the SportsEngine form doesn't ask. In the sample season imported from CSV, 21 of 63 waitlisted children had an open team on their days. *Recommended:* add the question "If both are full, is any team on your days OK?" to the form.
-2. **Should one family be able to claim another's child as a sibling?** A typed sibling request that matches by name binds both children to one team, even if the other family never agreed. In a test, one child lost their first choice this way. The build plan asks for this behaviour. *Recommended:* between households, require both families to ask, or an admin to confirm.
+1. **Families whose picks are full: ask them (added).** The form now asks "If your team choices are full, is any team on your days OK?", and the import reads the answer. Before, naming any team was taken as "only these teams", so 21 of 63 waitlisted children in the imported sample season had an open team on their days. If every family says yes, that falls to 0 of 31. A family that says no still waits for its picks.
+2. **Sibling requests between households: no change.** A typed sibling request that matches by name still keeps both children on one team, even if only one family asked. This is what the build plan calls for.
+
+**Worth knowing about 1:** a family that says yes but marked its days as preferences, not "only these days", can still be placed on another day as a last resort before the waitlist. If every family says yes, that happens to 46 of the 300 sample children. The card on the board says so.
 
 ## Not covered
 
@@ -37,6 +39,6 @@ Also new: a warning when one child seems to be registered twice under a nickname
 
 ## For developers
 
-- Contract change: `registrationStatus` was added to `IMPORT_FIELDS` in `packages/core/src/contracts.ts`.
+- Contract change: `registrationStatus` and `anyTeamOk` were added to `IMPORT_FIELDS` in `packages/core/src/contracts.ts`.
 - `parseDateTime` now always returns BVAC's offset, because windows and first-come order compare the strings directly.
 - Privacy: no code in the packages or the web app sends family data anywhere. Everything stays in the browser.

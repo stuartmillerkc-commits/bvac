@@ -66,6 +66,7 @@ exports[`sample Saved Report > writes answers in display form, one row per regis
   "Are these the only days that work?": "No, they're preferences",
   "City": "Grain Valley",
   "Coach request": "No preference",
+  "If your team choices are full, is any team on your days OK?": "Yes, any team on our days",
   "Last season's coach": "Courtney Jimenez",
   "Parent/Guardian Email": "kristen.murphy91@example.com",
   "Parent/Guardian First Name": "Kristen",

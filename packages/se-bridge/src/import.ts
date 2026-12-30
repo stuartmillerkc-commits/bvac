@@ -467,7 +467,16 @@ export function importRegistrations(
         choices.push({ teamId: team.id, rank: choices.length + 1 });
       }
     }
-    const acceptAnyFittingTeam = reg && !divisionChanged ? reg.acceptAnyFittingTeam || choices.length === 0 : choices.length === 0 && IMPORT_DEFAULTS.acceptAnyFittingTeamWhenNoChoices;
+    // "Is any team on your days OK?" A family that named no team is always open to any.
+    const anyTeamText = get('anyTeamOk');
+    const anyTeam = parseYesNo(anyTeamText);
+    if (anyTeamText && anyTeam === undefined) {
+      issue(rowNo, 'warning', `${who}: "any team OK" answer "${anyTeamText}" not recognized; treated as only the teams they picked.`, { divisionId: division.id });
+    }
+    const assumedAnyTeam = reg && !divisionChanged ? reg.acceptAnyFittingTeam || choices.length === 0 : choices.length === 0 && IMPORT_DEFAULTS.acceptAnyFittingTeamWhenNoChoices;
+    let acceptAnyFittingTeam = assumedAnyTeam;
+    if (keep(['anyTeamOk']) && mapped('anyTeamOk') && before) acceptAnyFittingTeam = before.acceptAnyFittingTeam || choices.length === 0;
+    else if (anyTeam !== undefined) acceptAnyFittingTeam = anyTeam || choices.length === 0;
 
     // Coach request.
     const lastCoachText = get('lastSeasonCoach');

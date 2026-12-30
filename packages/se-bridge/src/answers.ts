@@ -25,6 +25,7 @@ import {
   type Weekday,
 } from '@bvac/core';
 import {
+  ANY_TEAM_ANSWERS,
   ASSUME_PM_UP_TO_HOUR,
   COACH_REQUEST_ANSWERS,
   divisionAnswer,
@@ -185,6 +186,7 @@ export function registrationAnswers(index: SeasonIndex, reg: Registration): Reco
     practiceTimes: timesAnswer(reg.availability, practiceTimeOptions(data, reg.divisionId)),
     firstChoiceTeam: choice(1),
     secondChoiceTeam: choice(2),
+    anyTeamOk: reg.acceptAnyFittingTeam ? ANY_TEAM_ANSWERS.yes : ANY_TEAM_ANSWERS.no,
     coachRequest: coach,
     playerRequest1Name: request(0)?.targetName ?? '',
     playerRequest1Type: typeAnswer(request(0)?.type),

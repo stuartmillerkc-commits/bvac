@@ -120,6 +120,7 @@ export const IMPORT_FIELDS = [
   'practiceTimes',
   'firstChoiceTeam',
   'secondChoiceTeam',
+  'anyTeamOk',
   'coachRequest',
   'playerRequest1Name',
   'playerRequest1Type',
